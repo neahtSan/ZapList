@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'styles/app_theme.dart';
-import 'pages/home_page.dart';
+import 'package:app/feature/ui/theme/app_theme.dart';
+import 'package:app/feature/router/constant.dart';
 
 void main() => runApp(const ZapListApp());
 
@@ -12,7 +12,7 @@ class ZapListApp extends StatelessWidget {
     return MaterialApp(
       title: 'ZapList',
       theme: appTheme(),
-      home: const HomePage(),
+      routes: appRouter,
       debugShowCheckedModeBanner: false,
     );
   }
