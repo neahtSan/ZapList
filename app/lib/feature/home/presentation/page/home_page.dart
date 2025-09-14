@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:june/june.dart';
-import 'package:app/feature/task/presentation/page/task_detail_page.dart';
-import '../widget/add_task.dart';
+import 'package:uuid/uuid.dart';
+
+import 'package:app/feature/task_detail/presentation/page/task_detail_page.dart';
+import '../widget/add_task.dart' show AddTaskDialog; // ensure this exports the dialog
 import '../widget/task_card.dart';
 import 'package:app/feature/home/domain/model/task_model.dart';
-import 'package:uuid/uuid.dart';
 
 enum TaskFilter { all, active, completed }
 
-// Your state class can stay here if you want it “owned” by Home.
-// (You can also keep it in a shared file if you prefer.)
+// ===== State (owned by Home) =====
 class TaskStore extends JuneState {
   final _uuid = const Uuid();
 
@@ -64,45 +64,47 @@ extension<T> on Iterable<T> {
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
-  // Use one tag to share the same TaskStore across widgets/pages.
+  // Share the same store across pages via tag
   static const tasksTag = 'tasks';
 
   @override
   Widget build(BuildContext context) {
     return JuneBuilder(
       () => TaskStore(),
-      tag: tasksTag, // this creates/owns the instance for the home subtree
+      tag: tasksTag,
       builder: (store) {
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Tasks'),
+            title: const Text(
+              'ZapList',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
             actions: [
-              PopupMenuButton<TaskFilter>(
-                onSelected: store.setFilter,
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: TaskFilter.all, child: Text('All')),
-                  PopupMenuItem(value: TaskFilter.active, child: Text('Active')),
-                  PopupMenuItem(value: TaskFilter.completed, child: Text('Completed')),
+              IconButton(onPressed: () {}, icon: const Icon(Icons.search)),
+              const SizedBox(width: 4),
+              PopupMenuButton(
+                itemBuilder: (c) => const [
+                  PopupMenuItem(value: 'about', child: Text('About')),
                 ],
-              )
+              ),
             ],
           ),
           body: Column(
             children: [
-              // AddTask uses the same store by re-binding with the same tag
-              const AddTask(tag: tasksTag),
+              const SizedBox(height: 8),
+              _FilterChips(tag: tasksTag),
               Expanded(
                 child: ListView.builder(
                   itemCount: store.visible.length,
-                  itemBuilder: (_, i) {
+                  itemBuilder: (context, i) {  // use context here
                     final t = store.visible[i];
                     return TaskCard(
-                      tag: tasksTag, // TaskCard binds itself; no props drilling
+                      tag: tasksTag,
                       taskId: t.id,
                       onTap: () {
                         store.select(t.id);
                         Navigator.push(
-                          context,
+                          context,  // pass the real BuildContext
                           MaterialPageRoute(
                             builder: (_) => const TaskDetailPage(tag: tasksTag),
                           ),
@@ -111,6 +113,63 @@ class HomePage extends StatelessWidget {
                     );
                   },
                 ),
+              ),
+            ],
+          ),
+          floatingActionButton: FloatingActionButton(
+            onPressed: () => showDialog(
+              context: context,
+              builder: (_) => AddTaskDialog(
+                onSubmit: (title, notes) {
+                  // IMPORTANT: use the same tag or you'll create a new store
+                  June.getState(() => TaskStore(), tag: tasksTag).add(title, notes);
+                },
+              ),
+            ),
+            child: const Icon(Icons.add),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// === Chips with the old “tertiaryContainer when active” styling ===
+class _FilterChips extends StatelessWidget {
+  const _FilterChips({required this.tag});
+  final String tag;
+
+  @override
+  Widget build(BuildContext context) {
+    return JuneBuilder(
+      () => TaskStore(),
+      tag: tag,
+      builder: (store) {
+        Chip chip(String label, TaskFilter f) => Chip(
+              label: Text(label),
+              backgroundColor: store.filter == f
+                  ? Theme.of(context).colorScheme.tertiaryContainer
+                  : null,
+              side: BorderSide.none,
+            );
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              GestureDetector(
+                onTap: () => store.setFilter(TaskFilter.all),
+                child: chip('All', TaskFilter.all),
+              ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => store.setFilter(TaskFilter.active),
+                child: chip('Active', TaskFilter.active),
+              ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => store.setFilter(TaskFilter.completed),
+                child: chip('Completed', TaskFilter.completed),
               ),
             ],
           ),
